@@ -36,21 +36,24 @@ $('#closeModal').onclick=close;modal.addEventListener('click',e=>{if(e.target===
 function speakArabic(text){if(!('speechSynthesis'in window)){alert('متصفحك لا يدعم النطق الصوتي. جرّب Chrome أو Safari وحدّث إعدادات الصوت في الجهاز.');return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';u.rate=.82;const voices=speechSynthesis.getVoices();const v=voices.find(x=>/^ar([-_]|$)/i.test(x.lang))||voices.find(x=>x.lang.toLowerCase().includes('ar'));if(v)u.voice=v;u.onerror=()=>alert('لم يتوفر صوت عربي على الجهاز. نزّل صوتًا عربيًا من إعدادات تحويل النص إلى كلام ثم أعد المحاولة.');speechSynthesis.speak(u);if(!voices.length){speechSynthesis.onvoiceschanged=()=>{const ar=speechSynthesis.getVoices().find(x=>x.lang.toLowerCase().includes('ar'));if(ar)u.voice=ar;speechSynthesis.onvoiceschanged=null}}}
 function dayKey(k){return `adhkar-${k}-${new Date().toISOString().slice(0,10)}`}
 async function fetchRecordedAdhkar(kind){
- const cacheKey='recorded-adhkar-v1';
- let data=null;
+ const cacheKey='recorded-adhkar-v2';
  try{
   const cached=JSON.parse(localStorage.getItem(cacheKey)||'null');
-  if(cached && Date.now()-cached.savedAt<24*60*60*1000) data=cached.items;
+  if(cached && Date.now()-cached.savedAt<24*60*60*1000 && Array.isArray(cached.items) && cached.items.length) return cached.items;
  }catch(e){}
- if(!data){
-  const res=await fetch('https://athkar-api.thkeecdn.com/v1/collections/morning-evening',{cache:'no-store'});
-  if(!res.ok) throw Error('adhkar-api');
-  const json=await res.json(); data=Array.isArray(json.items)?json.items:[];
-  localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),items:data}));
- }
- // The endpoint is already the morning/evening collection. Do not discard
- // valid entries when optional status/time_of_day fields are absent or named differently.
- return Array.isArray(data)?data:[];
+ const dataUrl='https://cdn.jsdelivr.net/gh/YousefAsalya/Islamic-Pro-azkar-API@main/data/ar.json';
+ const res=await fetch(dataUrl,{cache:'no-store'});
+ if(!res.ok) throw Error('adhkar-data-http-'+res.status);
+ const categories=await res.json();
+ const category=Array.isArray(categories)?categories.find(x=>x.id===27):null;
+ if(!category || !Array.isArray(category.array)) throw Error('adhkar-category-missing');
+ const base='https://cdn.jsdelivr.net/gh/YousefAsalya/Islamic-Pro-azkar-API@main';
+ const items=category.array.map(x=>({
+  dhikr:{text_ar:x.text||'',repeat_count:x.count||1,audio_url:x.audio?base+x.audio:null},
+  text_ar:x.text||'',audio_url:x.audio?base+x.audio:null,repeat_count:x.count||1
+ }));
+ localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),items}));
+ return items;
 }
 function renderAdhkar(kind){
  const local=adhkar[kind],saved=JSON.parse(localStorage.getItem(dayKey(kind))||'{}');
@@ -68,15 +71,8 @@ function renderAdhkar(kind){
   box.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{const d=JSON.parse(localStorage.getItem(dayKey(kind))||'{}'),i=b.dataset.done;d[i]=!d[i];localStorage.setItem(dayKey(kind),JSON.stringify(d));b.textContent=d[i]?'تم ✓':'تم الذكر ✓';update()});
   box.querySelectorAll('[data-play-dhikr]').forEach(b=>b.onclick=()=>{
    const i=Number(b.dataset.playDhikr),item=items[i],d=item.dhikr||{};
-   const files=d.recordings?.flatMap(r=>r.files||[])||item.recordings?.flatMap(r=>r.files||[])||[];
    const phrase=recorded?(d.text_ar||item.text_ar||item.text||''):item[0];
-   // Licensed individual MP3 recitations from the MIT-licensed Islamic-Pro-azkar-API dataset.
-   // Index mapping follows the local morning/evening adhkar cards shown in this app.
-   const audioIds=kind==='morning'
-    ? ['75','76','76','76','77','78','79','87','86','91','98']
-    : ['75','76','76','76','77','78','87','86','97','91'];
-   const file=files.find(f=>f.url)?.url||d.audio_url||item.audio_url||d.audio||item.audio||
-    (!recorded ? 'https://cdn.jsdelivr.net/gh/YousefAsalya/Islamic-Pro-azkar-API@main/audio/'+audioIds[i]+'.mp3' : null);
+   const file=d.audio_url||item.audio_url||null;
    if(!file){b.textContent='لا يتوفر تسجيل لهذا الذكر';return}
    if(audio){audio.pause();audio=null}
    b.textContent='جارٍ تشغيل التسجيل…';
