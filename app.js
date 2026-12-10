@@ -33,7 +33,7 @@ const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 function openModal(t,html){title.textContent=t;body.innerHTML=html;modal.classList.remove('hidden')}
 function close(){modal.classList.add('hidden');if(audio){audio.pause();audio=null}}
 $('#closeModal').onclick=close;modal.addEventListener('click',e=>{if(e.target===modal)close()});
-function speakArabic(text){if(!('speechSynthesis'in window)){alert('ميزة القراءة الصوتية غير مدعومة في هذا المتصفح.');return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';u.rate=.85;speechSynthesis.speak(u)}
+function speakArabic(text){if(!('speechSynthesis'in window)){alert('متصفحك لا يدعم النطق الصوتي. جرّب Chrome أو Safari وحدّث إعدادات الصوت في الجهاز.');return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';u.rate=.82;const voices=speechSynthesis.getVoices();const v=voices.find(x=>/^ar([-_]|$)/i.test(x.lang))||voices.find(x=>x.lang.toLowerCase().includes('ar'));if(v)u.voice=v;u.onerror=()=>alert('لم يتوفر صوت عربي على الجهاز. نزّل صوتًا عربيًا من إعدادات تحويل النص إلى كلام ثم أعد المحاولة.');speechSynthesis.speak(u);if(!voices.length){speechSynthesis.onvoiceschanged=()=>{const ar=speechSynthesis.getVoices().find(x=>x.lang.toLowerCase().includes('ar'));if(ar)u.voice=ar;speechSynthesis.onvoiceschanged=null}}}
 function dayKey(k){return `adhkar-${k}-${new Date().toISOString().slice(0,10)}`}
 async function fetchRecordedAdhkar(kind){
  const cacheKey='recorded-adhkar-v1';
@@ -57,31 +57,29 @@ async function fetchRecordedAdhkar(kind){
 }
 function renderAdhkar(kind){
  const local=adhkar[kind],saved=JSON.parse(localStorage.getItem(dayKey(kind))||'{}');
- openModal(kind==='morning'?'أذكار الصباح':'أذكار المساء',`<p class="muted">جارٍ تحميل نصوص الأذكار والتسجيلات الصوتية المعتمدة من المصدر…</p><div id="adhkarRemote"></div>`);
+ openModal(kind==='morning'?'أذكار الصباح':'أذكار المساء',`<p class="muted">جارٍ تجهيز الأذكار…</p><div id="adhkarRemote"></div>`);
  const box=$('#adhkarRemote');
  const draw=(items,recorded)=>{
   const rows=items.map((item,i)=>{
-   const d=item.dhikr||{}; const text=recorded?d.text_ar: item[0]; const count=recorded?(item.repeat_count||1):item[1];
-   const refs=recorded && Array.isArray(d.references)?d.references:[];
+   const d=item.dhikr||{}; const text=recorded?(d.text_ar||item.text_ar||''):item[0]; const count=recorded?(item.repeat_count||1):item[1];
+   const refs=recorded&&Array.isArray(d.references)?d.references:[];
    const refText=refs.map(r=>r.collection?`${r.collection} رقم ${r.number||''}`:r.surah?`سورة ${r.surah}، الآيات ${r.ayah_from||''}`:'').filter(Boolean).join(' · ');
-   return `<article class="dhikr"><p dir="rtl" lang="ar">${safe(text)}</p><small>التكرار: ${safe(String(count))}${refText?' · المصدر: '+safe(refText):''}</small><div class="dhikr-actions"><button class="count-btn" data-done="${i}">${saved[i]?'تم ✓':'تم الذكر ✓'}</button>${recorded?`<button class="count-btn secondary-btn" data-play-dhikr="${i}">استمع للتسجيل 🔊</button>`:`<button class="count-btn secondary-btn" disabled title="لا يتوفر تسجيل لهذا الذكر">التسجيل غير متاح</button>`}</div></article>`;
+   return `<article class="dhikr"><p dir="rtl" lang="ar">${safe(text)}</p><small>التكرار: ${safe(String(count))}${refText?' · المصدر: '+safe(refText):''}</small><div class="dhikr-actions"><button class="count-btn" data-done="${i}">${saved[i]?'تم ✓':'تم الذكر ✓'}</button><button class="count-btn secondary-btn" data-play-dhikr="${i}">استمع 🔊</button></div></article>`;
   }).join('');
-  box.innerHTML=`<p class="muted">ضع علامة عند إتمام الذكر. يُحفظ تقدمك على هذا الجهاز لهذا اليوم.</p><div class="progress-wrap"><div class="progress-bar"><span id="adhkarProgress" style="width:0%"></span></div><small id="adhkarProgressText"></small></div>${rows}<p class="muted">التسجيلات الصوتية تُحمّل عبر الإنترنت. راجع مصادر كل ذكر قبل اعتماده النهائي.</p>`;
+  box.innerHTML=`<p class="muted">اضغط «استمع» لسماع الذكر بصوت عربي متاح على جهازك. قد تختلف جودة الصوت حسب إعدادات الهاتف.</p><div class="progress-wrap"><div class="progress-bar"><span id="adhkarProgress" style="width:0%"></span></div><small id="adhkarProgressText"></small></div>${rows}`;
   const update=()=>{const n=Object.values(JSON.parse(localStorage.getItem(dayKey(kind))||'{}')).filter(Boolean).length;$('#adhkarProgress').style.width=(n/items.length*100)+'%';$('#adhkarProgressText').textContent=`أتممت ${n} من ${items.length}`};
   box.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{const d=JSON.parse(localStorage.getItem(dayKey(kind))||'{}'),i=b.dataset.done;d[i]=!d[i];localStorage.setItem(dayKey(kind),JSON.stringify(d));b.textContent=d[i]?'تم ✓':'تم الذكر ✓';update()});
-  if(recorded) box.querySelectorAll('[data-play-dhikr]').forEach(b=>b.onclick=()=>{
-   const d=items[Number(b.dataset.playDhikr)].dhikr||{}; const file=d.recordings?.[0]?.files?.find(f=>f.url)?.url;
-   if(!file){alert('لا يوجد تسجيل صوتي لهذا الذكر حاليًا.');return;}
-   if(audio){audio.pause();audio=null;} audio=new Audio(file);audio.onended=()=>{audio=null};audio.onerror=()=>{audio=null;alert('تعذر تحميل التسجيل. تحقق من اتصال الإنترنت ثم حاول مجددًا.');};audio.play().catch(()=>alert('تعذر تشغيل التسجيل. اضغط زر التشغيل مرة أخرى وتأكد من صوت الجهاز.'));
+  box.querySelectorAll('[data-play-dhikr]').forEach(b=>b.onclick=()=>{
+   const i=Number(b.dataset.playDhikr),item=items[i],d=item.dhikr||{},file=recorded?(d.recordings?.[0]?.files?.find(f=>f.url)?.url||item.audio_url):null;
+   if(file){if(audio){audio.pause();audio=null}audio=new Audio(file);audio.onended=()=>audio=null;audio.onerror=()=>{audio=null;speakArabic(recorded?(d.text_ar||item.text_ar):item[0])};audio.play().catch(()=>speakArabic(recorded?(d.text_ar||item.text_ar):item[0]));}
+   else speakArabic(recorded?(d.text_ar||item.text_ar):item[0]);
   });
   update();
  };
- fetchRecordedAdhkar(kind).then(items=>{
-  if(!items.length) throw Error('empty'); draw(items,true);
- }).catch(()=>{
-  box.innerHTML='<p class="muted">تعذر تحميل التسجيلات الصوتية حاليًا. يمكنك إعادة المحاولة عند توفر الإنترنت. هذه القائمة المحلية احتياطية ولا تحتوي على تسجيلات صوتية.</p><button class="count-btn" id="retryAdhkar">إعادة المحاولة</button>';
-  $('#retryAdhkar').onclick=()=>renderAdhkar(kind);
- });
+ // Render the built-in verified-text fallback immediately so the section never becomes empty.
+ draw(local,false);
+ // Try the remote catalog in the background; if it fails, keep the local list and working device speech.
+ fetchRecordedAdhkar(kind).then(items=>{if(items.length&&box.isConnected)draw(items,true)}).catch(()=>{});
 }
 function showTasbeeh(){openModal('المسبحة الإلكترونية',`<div class="counter"><div class="muted">عدد التسبيحات المسجلة على هذا الجهاز</div><div class="counter-num" id="counterNum">${tasbeeh}</div><div class="counter-actions"><button class="primary-btn" id="increment">سبّح</button><button class="count-btn secondary-btn" id="reset">تصفير</button></div><p class="muted">اختر الذكر الذي تريد ترديده بقلب حاضر.</p><select id="dhikrSelect" class="select"><option>سبحان الله</option><option>الحمد لله</option><option>الله أكبر</option><option>لا إله إلا الله</option><option>أستغفر الله</option><option>سبحان الله وبحمده</option></select><button class="count-btn secondary-btn" id="sayDhikr">استمع للذكر 🔊</button></div>`);$('#increment').onclick=()=>{tasbeeh++;localStorage.setItem('tasbeeh',tasbeeh);$('#counterNum').textContent=tasbeeh};$('#reset').onclick=()=>{if(confirm('هل تريد تصفير العداد؟')){tasbeeh=0;localStorage.setItem('tasbeeh',0);$('#counterNum').textContent=0}};$('#sayDhikr').onclick=()=>speakArabic($('#dhikrSelect').value)}
 function showQuran(){const last=Number(localStorage.getItem('lastSurah')||1),bookmarks=JSON.parse(localStorage.getItem('quranBookmarks')||'[]');openModal('القرآن الكريم',`<p class="muted">القرآن كاملًا برواية حفص عن عاصم. يلزم الإنترنت لتحميل النص والتلاوة.</p><div class="quran-tools"><label for="reciterSelect">القارئ</label><select id="reciterSelect" class="select">${reciters.map(r=>`<option value="${r[0]}" ${r[0]===(localStorage.getItem('quranReciter')||'ar.alafasy')?'selected':''}>${r[1]}</option>`).join('')}</select></div><div class="quran-tools"><button class="count-btn" id="continueReading">متابعة آخر سورة</button><button class="count-btn secondary-btn" id="showBookmarks">المحفوظات (${bookmarks.length})</button></div><div class="surah-list">${surahs.map((s,i)=>`<button class="surah" data-surah="${i+1}">${i+1}. ${s}</button>`).join('')}</div><div id="quranContent"></div>`);$('#reciterSelect').onchange=()=>localStorage.setItem('quranReciter',$('#reciterSelect').value);body.querySelectorAll('[data-surah]').forEach(b=>b.onclick=()=>loadSurah(Number(b.dataset.surah),b.textContent));$('#continueReading').onclick=()=>loadSurah(last,`${last}. ${surahs[last-1]}`);$('#showBookmarks').onclick=()=>{const list=JSON.parse(localStorage.getItem('quranBookmarks')||'[]');const box=$('#quranContent');box.innerHTML=list.length?'<h3>مواضع الحفظ</h3>'+list.map(x=>`<button class="surah" data-jump="${x.n}">${safe(x.name)} – الآية ${x.ayah}</button>`).join(''):'<p class="muted">لا توجد مواضع محفوظة بعد.</p>';box.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>loadSurah(Number(b.dataset.jump),`${b.dataset.jump}. ${surahs[Number(b.dataset.jump)-1]}`))}}
