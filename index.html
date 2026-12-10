@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#123b31"><meta name="description" content="نور لا ينقطع — أذكار وقرآن ودعاء">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon.svg"><link rel="stylesheet" href="styles.css">
+  <title>نور لا ينقطع</title>
+</head>
+<body>
+<header class="topbar"><div class="brand-mark">☾</div><div><div class="brand">نور لا ينقطع</div><div class="tagline">أذكار • قرآن • دعاء</div></div><button id="themeBtn" class="icon-btn" aria-label="تبديل الوضع الليلي">☼</button></header>
+<main>
+  <section class="welcome panel"><div class="eyebrow">السَّلام عليكم ورحمة الله</div><h1>اجعل لسانك رطبًا بذكر الله</h1><p>﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾</p><div class="dedication">هذا التطبيق صدقة جارية عن روح<br><strong>عمر رمضان وعمرو الجوهري</strong><br><small>نسأل الله أن يتقبله وأن يجعله نورًا لهما</small></div></section>
+  <section class="daily panel"><div><span class="eyebrow">ذِكر اليوم</span><h2 id="dailyText">سبحان الله وبحمده</h2><p id="dailyCount">مئة مرة</p></div><button class="round-play" id="dailyAudio" aria-label="استمع للذكر">▶</button></section>
+  <section class="section-head"><h2>أقسام التطبيق</h2><span>اختر ما تحب</span></section>
+  <section class="tiles">
+    <button class="tile" data-open="morning"><span>🌅</span><b>أذكار الصباح</b><small>وردك اليومي</small></button>
+    <button class="tile" data-open="evening"><span>🌙</span><b>أذكار المساء</b><small>طمأنينة وذكر</small></button>
+    <button class="tile" data-open="tasbeeh"><span>📿</span><b>المسبحة</b><small>عداد التسبيح</small></button>
+    <button class="tile" data-open="quran"><span>📖</span><b>القرآن الكريم</b><small>السور والاستماع</small></button>
+    <button class="tile" data-open="prayer"><span>🕌</span><b>مواقيت الصلاة</b><small>حسب موقعك</small></button>
+    <button class="tile" data-open="duas"><span>🤲</span><b>أدعية</b><small>الدعاء والرحمة</small></button>
+  </section>
+  <section class="panel prayer-summary"><div class="section-head"><h2>مواقيت الصلاة</h2><button class="text-btn" data-open="prayer">عرض الكل</button></div><p id="prayerStatus">اضغط لتحديد موقعك ومعرفة مواقيت الصلاة.</p><div id="prayerMini" class="prayer-mini"></div></section>
+</main>
+<nav class="bottom-nav"><button class="active" data-home><span>⌂</span>الرئيسية</button><button data-open="tasbeeh"><span>📿</span>المسبحة</button><button data-open="quran"><span>📖</span>القرآن</button><button data-open="duas"><span>🤲</span>الدعاء</button></nav>
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true"><div class="modal-card"><div class="modal-head"><h2 id="modalTitle"></h2><button id="closeModal" class="icon-btn">✕</button></div><div id="modalBody"></div></div></div>
+<script src="app.js"></script>
+</body></html>
