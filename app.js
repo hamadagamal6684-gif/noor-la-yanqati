@@ -69,17 +69,21 @@ function renderAdhkar(kind){
   box.querySelectorAll('[data-play-dhikr]').forEach(b=>b.onclick=()=>{
    const i=Number(b.dataset.playDhikr),item=items[i],d=item.dhikr||{};
    const files=d.recordings?.flatMap(r=>r.files||[])||item.recordings?.flatMap(r=>r.files||[])||[];
-   const file=files.find(f=>f.url)?.url||d.audio_url||item.audio_url||d.audio||item.audio||null;
    const phrase=recorded?(d.text_ar||item.text_ar||item.text||''):item[0];
-   if(file){
-    if(audio){audio.pause();audio=null}
-    audio=new Audio(file);audio.preload='auto';audio.onended=()=>audio=null;
-    audio.onerror=()=>{audio=null;b.textContent='تعذر التسجيل؛ جرّب النطق';speakArabic(phrase)};
-    const p=audio.play();if(p&&p.catch)p.catch(()=>{audio=null;b.textContent='تعذر التسجيل؛ جرّب النطق';speakArabic(phrase)});
-   } else {
-    // A local fallback is device speech, not a human recording.
-    speakArabic(phrase);
-   }
+   // Licensed individual MP3 recitations from the MIT-licensed Islamic-Pro-azkar-API dataset.
+   // Index mapping follows the local morning/evening adhkar cards shown in this app.
+   const audioIds=kind==='morning'
+    ? ['75','76','76','76','77','78','79','87','86','91','98']
+    : ['75','76','76','76','77','78','87','86','97','91'];
+   const file=files.find(f=>f.url)?.url||d.audio_url||item.audio_url||d.audio||item.audio||
+    (!recorded ? 'https://cdn.jsdelivr.net/gh/YousefAsalya/Islamic-Pro-azkar-API@main/audio/'+audioIds[i]+'.mp3' : null);
+   if(!file){b.textContent='لا يتوفر تسجيل لهذا الذكر';return}
+   if(audio){audio.pause();audio=null}
+   b.textContent='جارٍ تشغيل التسجيل…';
+   audio=new Audio(file);audio.preload='auto';
+   audio.onended=()=>{audio=null;b.textContent='استمع 🔊'};
+   audio.onerror=()=>{audio=null;b.textContent='تعذر تحميل التسجيل؛ تحقق من الإنترنت'};
+   audio.play().then(()=>{b.textContent='إيقاف ⏸';b.onclick=()=>{if(audio){audio.pause();audio=null;b.textContent='استمع 🔊';b.onclick=null}}}).catch(()=>{audio=null;b.textContent='تعذر تشغيل التسجيل؛ اضغط مجددًا'});
   });
   update();
  };
