@@ -3,3 +3,7 @@
 
 /* Reminder settings */
 #reminderStatus{margin-top:12px}#modalBody input[type=time]{display:block;width:100%;margin-top:7px;min-height:44px}#modalBody input[type=checkbox]{width:20px;height:20px;accent-color:var(--green)}
+
+.sadaqa-card{text-align:center;padding:20px 14px;margin-bottom:16px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#edf4ee,#fff8e8)}
+.sadaqa-symbol{font-size:34px}.sadaqa-card h3{margin:8px 0;color:var(--green)}.sadaqa-card h2{font-size:21px;margin:8px 0;color:var(--green)}.sadaqa-card p{margin:8px 0}
+.dark .sadaqa-card{background:linear-gradient(145deg,#20392f,#332f20)}.dark .sadaqa-card h2,.dark .sadaqa-card h3{color:#e6d39b}
