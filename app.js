@@ -33,7 +33,36 @@ const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 function openModal(t,html){title.textContent=t;body.innerHTML=html;modal.classList.remove('hidden')}
 function close(){modal.classList.add('hidden');if(audio){audio.pause();audio=null}}
 $('#closeModal').onclick=close;modal.addEventListener('click',e=>{if(e.target===modal)close()});
-function speakArabic(text){if(!('speechSynthesis'in window)){alert('ميزة القراءة الصوتية غير مدعومة في هذا المتصفح.');return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';u.rate=.85;speechSynthesis.speak(u)}
+let speechWatchdog=null;
+async function speakArabic(text){
+ if(!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)){
+  alert('ميزة قراءة الأذكار صوتيًا غير مدعومة في هذا المتصفح. جرّب Chrome أو Safari محدثًا.');return;
+ }
+ const synth=window.speechSynthesis;
+ try{
+  synth.cancel();
+  // بعض الهواتف لا تُحمّل قائمة الأصوات إلا بعد طلبها أو بعد حدث voiceschanged.
+  let voices=synth.getVoices();
+  if(!voices.length){
+   await new Promise(resolve=>{
+    let done=false;const finish=()=>{if(done)return;done=true;synth.removeEventListener?.('voiceschanged',finish);resolve()};
+    synth.addEventListener?.('voiceschanged',finish,{once:true});setTimeout(finish,900);
+   });
+   voices=synth.getVoices();
+  }
+  const arabicVoice=voices.find(v=>/^ar([_-]|$)/i.test(v.lang)) || voices.find(v=>/arab/i.test(v.name));
+  const utterance=new SpeechSynthesisUtterance(String(text));
+  utterance.lang=arabicVoice?.lang || 'ar';
+  if(arabicVoice) utterance.voice=arabicVoice;
+  utterance.rate=.82;utterance.pitch=1;utterance.volume=1;
+  utterance.onerror=()=>alert('تعذر تشغيل صوت الذكر من جهازك. تأكد من تفعيل خدمة تحويل النص إلى كلام وتثبيت صوت عربي في إعدادات الهاتف.');
+  clearTimeout(speechWatchdog);
+  synth.speak(utterance);
+  // بعض متصفحات الهاتف تُعلّق speechSynthesis؛ استدعاء resume يساعدها.
+  setTimeout(()=>{if(synth.paused)synth.resume()},250);
+  speechWatchdog=setTimeout(()=>{if(synth.speaking && !synth.paused)synth.resume()},1800);
+ }catch(e){alert('لم نتمكن من تشغيل صوت الذكر. تحقق من إعدادات الصوت في جهازك.');}
+}
 function dayKey(k){return `adhkar-${k}-${new Date().toISOString().slice(0,10)}`}
 function renderAdhkar(kind){const arr=adhkar[kind],saved=JSON.parse(localStorage.getItem(dayKey(kind))||'{}');openModal(kind==='morning'?'أذكار الصباح':'أذكار المساء',`<p class="muted">ضع علامة عند إتمام الذكر. يُحفظ تقدمك على هذا الجهاز لهذا اليوم.</p><div class="progress-wrap"><div class="progress-bar"><span id="adhkarProgress" style="width:0%"></span></div><small id="adhkarProgressText"></small></div>`+arr.map((a,i)=>`<article class="dhikr"><p>${safe(a[0])}</p><small>التكرار: ${safe(a[1])}</small><div class="dhikr-actions"><button class="count-btn" data-done="${i}">${saved[i]?'تم ✓':'تم الذكر ✓'}</button><button class="count-btn secondary-btn" data-speak="${i}">استمع 🔊</button></div></article>`).join('')+'<p class="muted">تنبيه: هذه قائمة مختصرة أولية، وبعض النصوص فيها مختصر بعلامة الحذف. سنستكمل مراجعة النصوص والتخريج قبل اعتمادها نهائيًا.</p>');
 const update=()=>{const n=Object.values(JSON.parse(localStorage.getItem(dayKey(kind))||'{}')).filter(Boolean).length;$('#adhkarProgress').style.width=(n/arr.length*100)+'%';$('#adhkarProgressText').textContent=`أتممت ${n} من ${arr.length}`};
