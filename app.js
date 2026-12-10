@@ -48,12 +48,9 @@ async function fetchRecordedAdhkar(kind){
   const json=await res.json(); data=Array.isArray(json.items)?json.items:[];
   localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),items:data}));
  }
- return data.filter(item=>{
-  const d=item.dhikr||{}; const status=d.status;
-  if(status && status!=='published') return false;
-  const time=d.time_of_day;
-  return !time || time==='both' || time===kind;
- });
+ // The endpoint is already the morning/evening collection. Do not discard
+ // valid entries when optional status/time_of_day fields are absent or named differently.
+ return Array.isArray(data)?data:[];
 }
 function renderAdhkar(kind){
  const local=adhkar[kind],saved=JSON.parse(localStorage.getItem(dayKey(kind))||'{}');
@@ -61,7 +58,7 @@ function renderAdhkar(kind){
  const box=$('#adhkarRemote');
  const draw=(items,recorded)=>{
   const rows=items.map((item,i)=>{
-   const d=item.dhikr||{}; const text=recorded?(d.text_ar||item.text_ar||''):item[0]; const count=recorded?(item.repeat_count||1):item[1];
+   const d=item.dhikr||{}; const text=recorded?(d.text_ar||item.text_ar||item.text||''):item[0]; const count=recorded?(item.repeat_count||d.repeat_count||1):item[1];
    const refs=recorded&&Array.isArray(d.references)?d.references:[];
    const refText=refs.map(r=>r.collection?`${r.collection} رقم ${r.number||''}`:r.surah?`سورة ${r.surah}، الآيات ${r.ayah_from||''}`:'').filter(Boolean).join(' · ');
    return `<article class="dhikr"><p dir="rtl" lang="ar">${safe(text)}</p><small>التكرار: ${safe(String(count))}${refText?' · المصدر: '+safe(refText):''}</small><div class="dhikr-actions"><button class="count-btn" data-done="${i}">${saved[i]?'تم ✓':'تم الذكر ✓'}</button><button class="count-btn secondary-btn" data-play-dhikr="${i}">استمع 🔊</button></div></article>`;
@@ -70,9 +67,19 @@ function renderAdhkar(kind){
   const update=()=>{const n=Object.values(JSON.parse(localStorage.getItem(dayKey(kind))||'{}')).filter(Boolean).length;$('#adhkarProgress').style.width=(n/items.length*100)+'%';$('#adhkarProgressText').textContent=`أتممت ${n} من ${items.length}`};
   box.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{const d=JSON.parse(localStorage.getItem(dayKey(kind))||'{}'),i=b.dataset.done;d[i]=!d[i];localStorage.setItem(dayKey(kind),JSON.stringify(d));b.textContent=d[i]?'تم ✓':'تم الذكر ✓';update()});
   box.querySelectorAll('[data-play-dhikr]').forEach(b=>b.onclick=()=>{
-   const i=Number(b.dataset.playDhikr),item=items[i],d=item.dhikr||{},file=recorded?(d.recordings?.[0]?.files?.find(f=>f.url)?.url||item.audio_url):null;
-   if(file){if(audio){audio.pause();audio=null}audio=new Audio(file);audio.onended=()=>audio=null;audio.onerror=()=>{audio=null;speakArabic(recorded?(d.text_ar||item.text_ar):item[0])};audio.play().catch(()=>speakArabic(recorded?(d.text_ar||item.text_ar):item[0]));}
-   else speakArabic(recorded?(d.text_ar||item.text_ar):item[0]);
+   const i=Number(b.dataset.playDhikr),item=items[i],d=item.dhikr||{};
+   const files=d.recordings?.flatMap(r=>r.files||[])||item.recordings?.flatMap(r=>r.files||[])||[];
+   const file=files.find(f=>f.url)?.url||d.audio_url||item.audio_url||d.audio||item.audio||null;
+   const phrase=recorded?(d.text_ar||item.text_ar||item.text||''):item[0];
+   if(file){
+    if(audio){audio.pause();audio=null}
+    audio=new Audio(file);audio.preload='auto';audio.onended=()=>audio=null;
+    audio.onerror=()=>{audio=null;b.textContent='تعذر التسجيل؛ جرّب النطق';speakArabic(phrase)};
+    const p=audio.play();if(p&&p.catch)p.catch(()=>{audio=null;b.textContent='تعذر التسجيل؛ جرّب النطق';speakArabic(phrase)});
+   } else {
+    // A local fallback is device speech, not a human recording.
+    speakArabic(phrase);
+   }
   });
   update();
  };
