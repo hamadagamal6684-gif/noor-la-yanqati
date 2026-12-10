@@ -36,7 +36,7 @@ $('#closeModal').onclick=close;modal.addEventListener('click',e=>{if(e.target===
 function speakArabic(text){if(!('speechSynthesis'in window)){alert('متصفحك لا يدعم النطق الصوتي. جرّب Chrome أو Safari وحدّث إعدادات الصوت في الجهاز.');return}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';u.rate=.82;const voices=speechSynthesis.getVoices();const v=voices.find(x=>/^ar([-_]|$)/i.test(x.lang))||voices.find(x=>x.lang.toLowerCase().includes('ar'));if(v)u.voice=v;u.onerror=()=>alert('لم يتوفر صوت عربي على الجهاز. نزّل صوتًا عربيًا من إعدادات تحويل النص إلى كلام ثم أعد المحاولة.');speechSynthesis.speak(u);if(!voices.length){speechSynthesis.onvoiceschanged=()=>{const ar=speechSynthesis.getVoices().find(x=>x.lang.toLowerCase().includes('ar'));if(ar)u.voice=ar;speechSynthesis.onvoiceschanged=null}}}
 function dayKey(k){return `adhkar-${k}-${new Date().toISOString().slice(0,10)}`}
 async function fetchRecordedAdhkar(kind){
- const cacheKey='recorded-adhkar-v2';
+ const cacheKey='recorded-adhkar-v3';
  try{
   const cached=JSON.parse(localStorage.getItem(cacheKey)||'null');
   if(cached && Date.now()-cached.savedAt<24*60*60*1000 && Array.isArray(cached.items) && cached.items.length) return cached.items;
@@ -45,7 +45,7 @@ async function fetchRecordedAdhkar(kind){
  const res=await fetch(dataUrl,{cache:'no-store'});
  if(!res.ok) throw Error('adhkar-data-http-'+res.status);
  const categories=await res.json();
- const category=Array.isArray(categories)?categories.find(x=>x.id===27):null;
+ const category=Array.isArray(categories)?categories.find(x=>x.id===1):null;
  if(!category || !Array.isArray(category.array)) throw Error('adhkar-category-missing');
  const base='https://cdn.jsdelivr.net/gh/YousefAsalya/Islamic-Pro-azkar-API@main';
  const items=category.array.map(x=>({
