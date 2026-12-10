@@ -94,8 +94,32 @@ async function loadSurah(n,name){currentSurah=n;localStorage.setItem('lastSurah'
 }catch(e){box.innerHTML='<p class="muted">تعذر تحميل السورة أو التلاوة. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.</p>'}}
 function playAudio(urls){if(audio){audio.pause();audio=null}audioQueue=urls;audioIndex=0;const next=()=>{if(audioIndex>=audioQueue.length)return;audio=new Audio(audioQueue[audioIndex++]);audio.onended=next;audio.onerror=next;audio.play().catch(()=>alert('تعذر تشغيل الصوت. تحقق من إعدادات الصوت والاتصال.'))};next()}
 const kuwaitCities=[['مدينة الكويت',29.3759,47.9774],['الأحمدي',29.0769,48.0838],['حولي',29.3375,48.0286],['الفروانية',29.2775,47.9586],['الجهراء',29.3375,47.6581],['الفحيحيل',29.0825,48.1303]];
-async function fetchPrayer(lat,lon,label){const date=new Date(),r=await fetch(`https://api.aladhan.com/v1/timings/${Math.floor(date.getTime()/1000)}?latitude=${lat}&longitude=${lon}&method=9`);if(!r.ok)throw Error('prayer');const j=await r.json(),t=j.data.timings,names=['Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha'],ar=['الفجر','الشروق','الظهر','العصر','المغرب','العشاء'];const html=`<p class="muted">${safe(label)} · ${safe(j.data.date.hijri.date)} هـ · ${safe(j.data.date.readable)}</p><div class="prayer-grid">${names.map((n,i)=>`<div class="prayer-chip">${ar[i]}<b>${safe(t[n])}</b></div>`).join('')}</div><p class="muted">طريقة الحساب: الكويت. قد تختلف الدقائق حسب الجهة الرسمية المعتمدة في منطقتك.</p>`;$('#prayerResult').innerHTML=html;$('#prayerStatus').textContent=`تم حساب المواقيت: ${label}`;$('#prayerMini').innerHTML=names.slice(0,3).map((n,i)=>`<div class="prayer-chip">${ar[i]}<b>${safe(t[n])}</b></div>`).join('');localStorage.setItem('prayerCache',JSON.stringify({date:new Date().toDateString(),html,label}))}
-function showPrayer(){openModal('مواقيت الصلاة',`<p class="muted">يمكنك استخدام موقعك الحالي أو اختيار مدينة يدويًا. لا نرسل موقعك إلى خادمنا؛ يُستخدم لحساب المواقيت عبر خدمة المواقيت فقط.</p><button class="primary-btn" id="locate">تحديد موقعي الحالي</button><h3>أو اختر مدينتك</h3><select id="citySelect" class="select">${kuwaitCities.map((c,i)=>`<option value="${i}">${c[0]}</option>`).join('')}</select><button class="count-btn" id="cityCalc">احسب مواقيت المدينة</button><div id="prayerResult" style="margin-top:14px"></div>`);$('#locate').onclick=()=>{const out=$('#prayerResult');if(!navigator.geolocation){out.textContent='المتصفح لا يدعم تحديد الموقع.';return}out.textContent='بانتظار إذن الموقع…';navigator.geolocation.getCurrentPosition(p=>fetchPrayer(p.coords.latitude,p.coords.longitude,'موقعك الحالي').catch(()=>out.textContent='تعذر جلب المواقيت. حاول لاحقًا.'),()=>out.textContent='لم يتم السماح بالموقع. يمكنك اختيار المدينة يدويًا.',{enableHighAccuracy:false,timeout:12000})};$('#cityCalc').onclick=()=>{const c=kuwaitCities[Number($('#citySelect').value)];$('#prayerResult').textContent='جارٍ حساب المواقيت…';fetchPrayer(c[1],c[2],c[0]).catch(()=>$('#prayerResult').textContent='تعذر جلب المواقيت. حاول لاحقًا.')};const cache=JSON.parse(localStorage.getItem('prayerCache')||'null');if(cache&&cache.date===new Date().toDateString())$('#prayerResult').innerHTML=cache.html}
+async function fetchPrayer(lat,lon,label){
+ const date=new Date(),r=await fetch(`https://api.aladhan.com/v1/timings/${Math.floor(date.getTime()/1000)}?latitude=${lat}&longitude=${lon}&method=9`);
+ if(!r.ok)throw Error('prayer');const j=await r.json(),t=j.data.timings,names=['Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha'],ar=['الفجر','الشروق','الظهر','العصر','المغرب','العشاء'];
+ const prayerOnly={Fajr:t.Fajr,Dhuhr:t.Dhuhr,Asr:t.Asr,Maghrib:t.Maghrib,Isha:t.Isha};
+ localStorage.setItem('prayerTimes',JSON.stringify({date:new Date().toDateString(),label,timings:prayerOnly}));
+ const html=`<p class="muted">${safe(label)} · ${safe(j.data.date.hijri.date)} هـ · ${safe(j.data.date.readable)}</p><div class="prayer-grid">${names.map((n,i)=>`<div class="prayer-chip">${ar[i]}<b>${safe(t[n])}</b></div>`).join('')}</div><p class="muted">طريقة الحساب: الكويت. قد تختلف الدقائق حسب الجهة الرسمية المعتمدة في منطقتك.</p>`;
+ $('#prayerResult').innerHTML=html;$('#prayerStatus').textContent=`تم حساب المواقيت: ${label}`;$('#prayerMini').innerHTML=names.slice(0,3).map((n,i)=>`<div class="prayer-chip">${ar[i]}<b>${safe(t[n])}</b></div>`).join('');
+ localStorage.setItem('prayerCache',JSON.stringify({date:new Date().toDateString(),html,label}));checkReminders();
+}
+function showPrayer(){
+ const alertOn=localStorage.getItem('prayerAlerts')==='true';
+ openModal('مواقيت الصلاة',`<p class="muted">يمكنك استخدام موقعك الحالي أو اختيار مدينة يدويًا. لا نرسل موقعك إلى خادمنا؛ يُستخدم لحساب المواقيت عبر خدمة المواقيت فقط.</p>
+ <button class="primary-btn" id="locate">تحديد موقعي الحالي</button><h3>أو اختر مدينتك</h3>
+ <select id="citySelect" class="select">${kuwaitCities.map((c,i)=>`<option value="${i}">${c[0]}</option>`).join('')}</select>
+ <button class="count-btn" id="cityCalc">احسب مواقيت المدينة</button>
+ <div id="prayerResult" style="margin-top:14px"></div>
+ <hr><h3>تنبيهات الصلاة</h3>
+ <p class="muted">فعّل التنبيه للصلوات الخمس. يلزم السماح بإشعارات المتصفح، ويعمل التذكير في هذه النسخة أثناء فتح التطبيق فقط.</p>
+ <label style="display:flex;gap:10px;align-items:center;margin:12px 0"><input id="prayerAlertsEnabled" type="checkbox" ${alertOn?'checked':''}> تفعيل تنبيهات الصلوات الخمس</label>
+ <button class="count-btn" id="savePrayerAlerts">حفظ إعدادات التنبيه</button><p id="prayerAlertStatus" class="muted"></p>`);
+ $('#locate').onclick=()=>{const out=$('#prayerResult');if(!navigator.geolocation){out.textContent='المتصفح لا يدعم تحديد الموقع.';return}out.textContent='بانتظار إذن الموقع…';navigator.geolocation.getCurrentPosition(p=>fetchPrayer(p.coords.latitude,p.coords.longitude,'موقعك الحالي').catch(()=>out.textContent='تعذر جلب المواقيت. حاول لاحقًا.'),()=>out.textContent='لم يتم السماح بالموقع. يمكنك اختيار المدينة يدويًا.',{enableHighAccuracy:false,timeout:12000})};
+ $('#cityCalc').onclick=()=>{const c=kuwaitCities[Number($('#citySelect').value)];$('#prayerResult').textContent='جارٍ حساب المواقيت…';fetchPrayer(c[1],c[2],c[0]).catch(()=>$('#prayerResult').textContent='تعذر جلب المواقيت. حاول لاحقًا.')};
+ $('#savePrayerAlerts').onclick=async()=>{const enabled=$('#prayerAlertsEnabled').checked;if(enabled){if(!('Notification'in window)){$('#prayerAlertStatus').textContent='هذا المتصفح لا يدعم الإشعارات.';return}let p=Notification.permission;if(p==='default')p=await Notification.requestPermission();if(p!=='granted'){$('#prayerAlertStatus').textContent='لم يتم منح إذن الإشعارات. اسمح بها من إعدادات المتصفح.';return}}
+ localStorage.setItem('prayerAlerts',String(enabled));$('#prayerAlertStatus').textContent=enabled?'تم تفعيل تنبيهات الصلاة. احسب المواقيت أولًا إذا لم تظهر.':'تم إيقاف تنبيهات الصلاة.';checkReminders();};
+ const cache=JSON.parse(localStorage.getItem('prayerCache')||'null');if(cache&&cache.date===new Date().toDateString())$('#prayerResult').innerHTML=cache.html;
+}
 function showDuas(){openModal('أدعية',`<article class="dhikr"><p>اللهم اغفر لهما وارحمهما، وعافهما واعف عنهما، وأكرم نزلهما، ووسّع مدخلهما.</p><button class="count-btn secondary-btn" data-dua="0">استمع 🔊</button></article><article class="dhikr"><p>اللهم اجعل قبريهما روضةً من رياض الجنة، ونوّر لهما فيه، وآنس وحشتهما.</p><button class="count-btn secondary-btn" data-dua="1">استمع 🔊</button></article><article class="dhikr"><p>اللهم اجعل هذا العمل نافعًا، وتقبّل منا صالح الدعاء.</p><button class="count-btn secondary-btn" data-dua="2">استمع 🔊</button></article><p class="muted">هذه صيغ دعاء عامة وليست أحاديث منسوبة للنبي ﷺ.</p>`);body.querySelectorAll('[data-dua]').forEach((b,i)=>b.onclick=()=>speakArabic(b.parentElement.querySelector('p').textContent))}
 
 function showReminders(){
@@ -131,14 +155,25 @@ async function sendReminder(titleText,bodyText,tag){
  }catch(e){}
 }
 function checkReminders(){
+ if(!('Notification'in window)||Notification.permission!=='granted')return;
+ const now=new Date(),hhmm=now.toTimeString().slice(0,5),day=now.toDateString();
  const cfg=JSON.parse(localStorage.getItem('noorReminders')||'null');
- if(!cfg||!cfg.enabled||!('Notification'in window)||Notification.permission!=='granted')return;
- const now=new Date(),hhmm=now.toTimeString().slice(0,5),day=now.toISOString().slice(0,10);
- for(const [kind,time,label] of [['morning',cfg.morning,'أذكار الصباح'],['evening',cfg.evening,'أذكار المساء']]){
-  const key='noorReminderSent-'+kind;
-  if(hhmm===time&&localStorage.getItem(key)!==day){
-   localStorage.setItem(key,day);
-   sendReminder('نور لا ينقطع', 'حان وقت '+label+'. افتح التطبيق وابدأ وردك.', 'noor-'+kind);
+ if(cfg&&cfg.enabled){
+  for(const [kind,time,label] of [['morning',cfg.morning,'أذكار الصباح'],['evening',cfg.evening,'أذكار المساء']]){
+   const key='noorReminderSent-'+kind;
+   if(hhmm===time&&localStorage.getItem(key)!==day){localStorage.setItem(key,day);sendReminder('نور لا ينقطع','حان وقت '+label+'. افتح التطبيق وابدأ وردك.','noor-'+kind);}
+  }
+ }
+ if(localStorage.getItem('prayerAlerts')==='true'){
+  const saved=JSON.parse(localStorage.getItem('prayerTimes')||'null');
+  if(saved&&saved.date===day&&saved.timings){
+   const labels={Fajr:'الفجر',Dhuhr:'الظهر',Asr:'العصر',Maghrib:'المغرب',Isha:'العشاء'};
+   for(const [key,time] of Object.entries(saved.timings)){
+    const clean=String(time||'').match(/\\d{1,2}:\\d{2}/)?.[0];
+    const normalized=clean?clean.padStart(5,'0'):null,tag='noor-prayer-'+key+'-'+day;
+    const sentKey='noorPrayerSent-'+key;
+    if(normalized===hhmm&&localStorage.getItem(sentKey)!==day){localStorage.setItem(sentKey,day);sendReminder('حان وقت صلاة '+labels[key],'حيّ على الصلاة.',''+tag);}
+   }
   }
  }
 }
