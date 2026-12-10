@@ -122,6 +122,18 @@ function showPrayer(){
 }
 function showDuas(){openModal('أدعية',`<article class="dhikr"><p>اللهم اغفر لهما وارحمهما، وعافهما واعف عنهما، وأكرم نزلهما، ووسّع مدخلهما.</p><button class="count-btn secondary-btn" data-dua="0">استمع 🔊</button></article><article class="dhikr"><p>اللهم اجعل قبريهما روضةً من رياض الجنة، ونوّر لهما فيه، وآنس وحشتهما.</p><button class="count-btn secondary-btn" data-dua="1">استمع 🔊</button></article><article class="dhikr"><p>اللهم اجعل هذا العمل نافعًا، وتقبّل منا صالح الدعاء.</p><button class="count-btn secondary-btn" data-dua="2">استمع 🔊</button></article><p class="muted">هذه صيغ دعاء عامة وليست أحاديث منسوبة للنبي ﷺ.</p>`);body.querySelectorAll('[data-dua]').forEach((b,i)=>b.onclick=()=>speakArabic(b.parentElement.querySelector('p').textContent))}
 
+function showSadaqa(){
+ const dua='اللهم اغفر لعمر رمضان وعمرو الجوهري وارحمهما، وعافهما واعف عنهما، وأكرم نزلهما، ووسّع مدخلهما، واجعل قبريهما روضةً من رياض الجنة، واجعل هذا العمل نافعًا متقبلًا.';
+ const link='https://hamadagamal6684-gif.github.io/noor-la-yanqati/';
+ openModal('الصدقة الجارية',`<section class="sadaqa-card"><div class="sadaqa-symbol">💚</div><h3>صدقة جارية عن روح</h3><h2>عمر رمضان وعمرو الجوهري</h2><p class="muted">نسأل الله أن يغفر لهما ويرحمهما، وأن يجعل هذا العمل خالصًا لوجهه الكريم.</p></section>
+ <article class="dhikr"><h3>دعاء لهما</h3><p id="sadaqaDua" dir="rtl">${safe(dua)}</p><button class="count-btn" id="copySadaqaDua">نسخ الدعاء</button><button class="count-btn secondary-btn" id="listenSadaqaDua">استمع للدعاء 🔊</button></article>
+ <article class="dhikr"><h3>انشر الخير</h3><p class="muted">شارك رابط التطبيق مع من تحب، لعلّ أحدًا ينتفع بذكر أو آية أو دعاء.</p><button class="primary-btn" id="shareNoor">مشاركة التطبيق</button><button class="count-btn secondary-btn" id="copyNoorLink">نسخ رابط التطبيق</button><p id="shareStatus" class="muted"></p></article>
+ <p class="muted">تنبيه: التطبيق يتيح الدعاء لهما ومشاركة الخير. مسألة إهداء ثواب تلاوة القرآن للميت فيها خلاف فقهي؛ يُرجع فيها إلى عالم موثوق أو جهة الإفتاء التي تتبعها.</p>`);
+ $('#copySadaqaDua').onclick=async()=>{try{await navigator.clipboard.writeText(dua);$('#shareStatus').textContent='تم نسخ الدعاء.'}catch(e){$('#shareStatus').textContent='تعذر النسخ تلقائيًا؛ يمكنك تحديد الدعاء ونسخه.'}};
+ $('#listenSadaqaDua').onclick=()=>speakArabic(dua);
+ $('#copyNoorLink').onclick=async()=>{try{await navigator.clipboard.writeText(link);$('#shareStatus').textContent='تم نسخ رابط التطبيق.'}catch(e){$('#shareStatus').textContent='تعذر النسخ تلقائيًا. الرابط: '+link}};
+ $('#shareNoor').onclick=async()=>{if(navigator.share){try{await navigator.share({title:'نور لا ينقطع',text:'تطبيق أذكار وقرآن ودعاء، صدقة جارية عن روح عمر رمضان وعمرو الجوهري.',url:link});$('#shareStatus').textContent='شكرًا لمشاركة الخير.'}catch(e){if(e.name!=='AbortError')$('#shareStatus').textContent='تعذرت المشاركة؛ استخدم زر نسخ الرابط.'}}else{try{await navigator.clipboard.writeText(link);$('#shareStatus').textContent='المشاركة غير مدعومة هنا؛ تم نسخ الرابط.'}catch(e){$('#shareStatus').textContent='انسخ الرابط يدويًا: '+link}}};
+}
 function showReminders(){
  const cfg=JSON.parse(localStorage.getItem('noorReminders')||'{"enabled":false,"morning":"07:00","evening":"17:00"}');
  openModal('تنبيهات الأذكار',`<p class="muted">اختر وقت تذكير الصباح والمساء. التنبيه يعمل حاليًا أثناء فتح التطبيق فقط؛ لا يمكن ضمان تنبيه في الخلفية أو بعد إغلاق التطبيق دون خدمة إشعارات خارجية.</p>
@@ -177,7 +189,7 @@ function checkReminders(){
   }
  }
 }
-function openSection(k){({morning:()=>renderAdhkar('morning'),evening:()=>renderAdhkar('evening'),reminders:showReminders,tasbeeh:showTasbeeh,quran:showQuran,prayer:showPrayer,duas:showDuas})[k]?.()}
+function openSection(k){({morning:()=>renderAdhkar('morning'),evening:()=>renderAdhkar('evening'),reminders:showReminders,sadaqa:showSadaqa,tasbeeh:showTasbeeh,quran:showQuran,prayer:showPrayer,duas:showDuas})[k]?.()}
 document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>openSection(b.dataset.open)));document.querySelector('[data-home]').onclick=close;$('#themeBtn').onclick=()=>{document.body.classList.toggle('dark');localStorage.setItem('dark',document.body.classList.contains('dark'))};if(localStorage.getItem('dark')==='true')document.body.classList.add('dark');$('#dailyAudio').onclick=()=>speakArabic($('#dailyText').textContent);
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 
